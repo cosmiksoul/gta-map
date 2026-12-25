@@ -396,7 +396,7 @@ function drawPointBadge(group) {
     ctx.fillText(String(point.number), x, y);
     ctx.restore();
   } else MapIcons.draw(ctx, point.category.icon, x, y, current ? 22 : 20, ink);
-  if (!QuestBook.active && checkedOnMap(point)) {
+  if (QuestBook.active ? QuestBook.stepDone(point) : checkedOnMap(point)) {
     const bx = x + radius * .72, by = y + radius * .72;
     ctx.beginPath(); ctx.arc(bx, by, 5.4, 0, 2 * Math.PI);
     ctx.fillStyle = "#391f46"; ctx.fill();

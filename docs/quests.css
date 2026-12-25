@@ -51,6 +51,15 @@
 #quest-panel .book-types button { color: #56213f; padding: 0 4px; font-size: 13px; min-height: 36px; }
 #quest-panel .book-types button[aria-pressed=true] { color: #fff4e9; background: #612748; }
 .book-summary, .book-controls { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.book-filter, .progress-line { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.book-filter { border-bottom: 1px solid #c897a66b; color: var(--muted); font-size: 13px; }
+.book-check {
+  display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 42px;
+  cursor: pointer; color: var(--ink); font-size: 14px; font-weight: 560; line-height: 1.2;
+}
+.book-check input { flex: none; margin: 0; width: 19px; height: 19px; accent-color: #146656; }
+.book-check:has(input:checked) { color: #115c4e; }
+#completed-count, #quest-score { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .book-summary { color: var(--muted); font-size: 13px; min-height: 37px; font-variant-numeric: tabular-nums; }
 #quest-panel .book-summary button { min-height: 37px; font-size: 13px; padding: 0 3px; }
 #quest-panel #quest-overview, #quest-panel #guide-overview { display: none; }
@@ -65,16 +74,43 @@
 .book-caption { flex: 1; overflow-wrap: anywhere; }
 .book-caption strong { font-size: 15px; line-height: 1.25; display: block; font-weight: 680; }
 .book-caption small { display: block; color: var(--muted); margin-top: 4px; font-size: 13px; line-height: 1.3; }
+.book-caption .row-done, .book-caption .row-next { color: #146656; font-weight: 650; }
+.book-caption .row-done { display: flex; align-items: center; gap: 4px; }
+.row-done .icon { width: 15px; height: 15px; stroke-width: 2.5; }
+.book-caption .row-next { color: var(--berry); }
 .book-controls { padding: 7px calc(var(--gutter) - 6px); }
 #quest-body { font-size: 15px; line-height: 1.46; overflow-wrap: anywhere; scroll-padding: 7px; }
 .book-label { display: flex; align-items: center; font-weight: 650; color: var(--muted); gap: 8px; margin-top: 18px; font-size: 13px; }
 #quest-body h2 { font-size: 26px; letter-spacing: -.04em; line-height: 1.12; margin: 12px 0 6px; }
 #quest-body h3 { display: flex; align-items: center; justify-content: space-between; font-size: 16px; margin: 14px 0 8px; letter-spacing: -.025em; }
 .english-name { font-size: 14px; color: var(--muted); margin: 0 0 15px; }
+.guide-progress {
+  margin: 12px 0; padding: 1px 12px; background: #f7e7e4; border-radius: 9px;
+  font-size: 14px; font-weight: 620; font-variant-numeric: tabular-nums;
+}
+.guide-progress:has(#quest-done:checked) { color: #115c4e; background: #dbefe6; }
+.guide-progress small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; margin-bottom: 9px; }
+.guide-progress .book-check { font-weight: 650; flex: 1; }
+#quest-meter {
+  appearance: none; display: block; width: 100%; height: 5px; background: #dec6c8;
+  border: 0; border-radius: 4px; margin: 0 0 10px; overflow: hidden;
+}
+#quest-meter::-webkit-progress-bar { background: transparent; }
+#quest-meter::-webkit-progress-value { background: #16816b; }
+#quest-meter::-moz-progress-bar { background: #16816b; }
+#quest-panel #quest-resume { margin: -5px 0 2px; padding: 0; justify-content: space-between; width: 100%; }
+#quest-resume .icon { width: 16px; height: 16px; }
+#quest-body h3:has(+ .book-check) { margin-bottom: 0; }
+#quest-body > .book-check { font-size: 13px; color: var(--muted); }
 .book-intro { margin: 14px 0; }
 .book-note { border-left: 3px solid #e26576; padding: 9px 12px; background: #ffebe0; margin: 14px 0; font-size: 14px; }
 .book-steps { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
-.book-steps li { border-bottom: 1px solid var(--rule); }
+.book-steps li { position: relative; border-bottom: 1px solid var(--rule); }
+.book-steps li > .book-check {
+  position: absolute; bottom: 4px; right: 0; min-height: 44px; padding: 0 8px;
+  border-radius: 6px; font-weight: 620;
+}
+.book-steps li > .book-check:hover { background: #25173f0b; }
 .book-step {
   display: grid; grid-template-columns: 30px 1fr; gap: 10px; color: inherit; text-decoration: none;
   padding: 14px 3px 12px 0; outline-offset: -2px;
@@ -85,10 +121,15 @@
   border-radius: 50%; background: #532846; color: #fff7ee; font-weight: 700; font-size: 14px;
 }
 .book-step[aria-current=step] .step-number { color: var(--ink); background: #ffd08a; }
+.step-done .book-step .step-number { background: #146656; color: white; }
+.step-done .book-step strong { color: #146656; }
+.step-done .step-description { color: var(--muted); }
 .book-step strong { display: block; line-height: 1.25; margin: 4px 0; font-size: 16px; }
 .step-description { display: block; color: #594254; }
 .show-place { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; color: var(--berry); font-size: 14px; font-weight: 660; }
 .show-place .icon { width: 16px; height: 16px; }
+.book-step:has(+ .book-check) { padding-bottom: 4px; }
+.book-step:has(+ .book-check) .show-place { min-height: 44px; margin-top: 2px; }
 .spoiler summary { color: var(--berry); padding: 10px 0; font-size: 14px; font-weight: 650; }
 #quest-body footer { margin-top: 18px; color: var(--muted); font-size: 12px; }
 #quest-dock {
@@ -99,6 +140,7 @@
 }
 #quest-dock #dock-back { justify-self: start; padding: 0 3px; }
 #dock-arrows { display: flex; gap: 5px; }
+#dock-action { min-height: 44px; padding: 0 6px; gap: 6px; font-weight: 650; }
 #quest-dock #dock-arrows button { width: 44px; height: 44px; border: 1px solid var(--rule); }
 #quest-prev .icon { transform: rotate(180deg); }
 #dock-place { grid-row: 2; grid-column: 1 / -1; overflow-wrap: anywhere; max-height: 23dvh; overflow-y: auto; }
@@ -142,6 +184,11 @@
   #nav-map .icon, .panel-toggle .icon { display: none; }
   #quest-panel { --gutter: 12px; }
   #quest-panel .book-summary, #quest-panel .book-summary button { font-size: 12px; }
+  .book-filter { font-size: 12px; }
+  .book-filter .book-check { font-size: 13px; gap: 6px; }
+  #quest-dock { padding-inline: 8px; }
+  #quest-dock #dock-back, #dock-action { font-size: 13px; padding-inline: 2px; }
+  #dock-arrows { gap: 3px; }
 }
 @media (min-width: 781px) {
   #quest-dock {
@@ -150,11 +197,35 @@
   #dock-place strong, #dock-place span { display: none; }
   #dock-place small { font-size: 15px; color: var(--ink); font-weight: 650; }
 }
-@media (max-height: 500px) and (max-width: 780px) {
-  .book-head { padding-top: 2px; }
-  .book-head .section-head { margin-bottom: 3px; }
+@media (max-height: 500px) {
+  .book-head { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding-top: 5px; }
+  .book-head .section-head { grid-area: 1 / 2; margin-bottom: 0; }
+  .book-head h2 { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .book-search { grid-area: 1 / 1; min-width: 0; }
+  .book-types, .book-filter, .book-summary { grid-column: 1 / -1; }
   .book-types { margin-top: 4px; }
-  #quest-dock { left: 8px; transform: none; max-width: 44%; bottom: 32px; }
-  #dock-place { max-height: 28dvh; }
+  .book-filter .book-check { min-height: 36px; }
   .book-controls { padding-block: 0; }
+}
+@media (max-height: 500px) and (max-width: 553px) {
+  #dock-place { max-height: clamp(40px, calc(50dvh - 116px), 23dvh); }
+}
+@media (max-height: 500px) and (min-width: 554px) and (max-width: 780px) {
+  #quest-dock { left: 8px; transform: none; max-width: 44%; bottom: 32px; padding-inline: 8px; }
+  #quest-dock #dock-back { width: 40px; }
+  #dock-back span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  #dock-action { padding: 0 3px; }
+  #dock-place { max-height: 28dvh; }
+  .book-head { grid-template-columns: 1fr 1.1fr auto; column-gap: 12px; }
+  .book-head .section-head { grid-column: 3; }
+  .book-search { grid-column: 1 / 3; }
+  .book-types { grid-column: 1 / -1; }
+  .book-filter { grid-column: 1; border: 0; padding-right: 10px; border-right: 1px solid #c897a66b; }
+  .book-summary { grid-column: 2 / -1; }
+  #quest-panel .book-summary, #quest-panel .book-summary button, .book-filter { font-size: 12px; }
+  .book-filter .book-check { font-size: 13px; gap: 5px; }
+}
+@media (max-height: 500px) and (min-width: 554px) and (max-width: 660px) {
+  #completed-count { display: none; }
+  .book-head { grid-template-columns: .75fr 1.25fr auto; }
 }

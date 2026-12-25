@@ -27,11 +27,11 @@
   <meta name="twitter:image" content="https://cosmiksoul.github.io/gta-map/assets/social-preview.jpg">
   <meta name="twitter:image:alt" content="Обложка «Атлас Леониды» с картой GTA VI в цветах заката.">
   <link rel="stylesheet" href="./map.css?v=5">
-  <link rel="stylesheet" href="./quests.css?v=1">
+  <link rel="stylesheet" href="./quests.css?v=2">
   <script defer src="./map-icons.js?v=4"></script>
   <script defer src="./catalog.js?v=4"></script>
-  <script defer src="./quests.js?v=1"></script>
-  <script defer src="./map.js?v=5"></script>
+  <script defer src="./quests.js?v=2"></script>
+  <script defer src="./map.js?v=6"></script>
 </head>
 <body>
   <svg class="symbol-bank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -111,6 +111,10 @@
             <button type="button" data-type="event" aria-pressed="false">Встречи</button>
             <button type="button" data-type="vehicle" aria-pressed="false">Транспорт</button>
           </div>
+          <div class="book-filter">
+            <label class="book-check"><input id="hide-completed" type="checkbox">Скрыть пройденные</label>
+            <span id="completed-count"></span>
+          </div>
           <div class="book-summary">
             <span id="quest-total" role="status"></span>
             <button id="quest-reset" class="text-button" type="button" hidden>Сбросить</button>
@@ -152,6 +156,7 @@
         <button type="button" id="dock-back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg><span></span></button>
         <div id="dock-place" aria-live="polite"></div>
         <div id="dock-arrows">
+          <label class="book-check" id="dock-action"><input type="checkbox" id="dock-done"><span>Готово</span></label>
           <button type="button" id="quest-prev" aria-label="Предыдущая точка"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
           <button type="button" id="quest-next" aria-label="Следующая точка"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
         </div>

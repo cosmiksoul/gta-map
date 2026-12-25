@@ -7,6 +7,9 @@ const QuestBook = (() => {
     vehicle: { id: "vehicle", label: "Транспорт", layer: "vehicles", icon: "vehicle-spawn" },
   };
   const savedKey = "leonida-atlas.bookmarks.v1";
+  const progressKey = "leonida-atlas.quest-progress.v1";
+  const doneLabels = { quest: "Квест пройден", event: "Встреча пройдена", vehicle: "Транспорт найден" };
+  let whole = new Set(), checked = new Set(), hideDone = false, canSaveProgress = true;
   let stopWords;
   const pageTitle = document.title;
   let active = false, entries, loading, saved = new Set(), canSave = true;
@@ -80,10 +83,72 @@ const QuestBook = (() => {
       });
     }
     entries = new Map(data.map(g => [g.id, g]));
+    loadProgress();
     try {
       const values = JSON.parse(localStorage.getItem(savedKey) || "[]");
       if (Array.isArray(values)) saved = new Set(values.filter(id => entries.has(id)));
     } catch { canSave = false; }
+  }
+  function loadProgress() {
+    try {
+      const state = JSON.parse(localStorage.getItem(progressKey) || "{}");
+      whole = new Set(Array.isArray(state?.whole) ? state.whole : []);
+      checked = new Set(Array.isArray(state?.steps) ? state.steps : []);
+      hideDone = state?.hide === true;
+    } catch { canSaveProgress = false; }
+  }
+  function saveProgress() {
+    try {
+      localStorage.setItem(progressKey, JSON.stringify({ whole: [...whole], steps: [...checked], hide: hideDone }));
+      canSaveProgress = true;
+    } catch { canSaveProgress = false; }
+    refreshProgress();
+  }
+  function alternatives(g) {
+    return g.alternatives && g.steps.length > 1;
+  }
+  function stepDone(s) {
+    return checked.has(s.id) || (whole.has(s.guideId) && !alternatives(entries.get(s.guideId)));
+  }
+  function progress(g) {
+    const count = g.steps.filter(stepDone).length;
+    const done = whole.has(g.id) || (alternatives(g) ? count > 0 : count === g.steps.length);
+    const next = count && !done ? g.steps.find(s => !stepDone(s)) : null;
+    return { count, done, next };
+  }
+  function toggleWhole() {
+    // Completing a route in one go preserves any individual checks for undo.
+    if (!whole.delete(guide.id)) {
+      if (progress(guide).done) guide.steps.forEach(s => checked.delete(s.id));
+      else whole.add(guide.id);
+    }
+    saveProgress();
+  }
+  function toggleStep(s) {
+    if (guide.steps.length === 1) return toggleWhole();
+    const wasDone = stepDone(s);
+    const markedWhole = whole.delete(guide.id);
+    if (alternatives(guide)) {
+      // These are possible locations of one encounter. Record only the chosen one.
+      guide.steps.forEach(place => checked.delete(place.id));
+    } else if (markedWhole) {
+      guide.steps.forEach(place => checked.add(place.id));
+    }
+    if (wasDone) checked.delete(s.id);
+    else checked.add(s.id);
+    saveProgress();
+  }
+  function changeVisibility(event) {
+    hideDone = event.target.checked;
+    listScroll = 0;
+    saveProgress();
+  }
+  function refreshProgress() {
+    if (!active) return;
+    if (guide) updateGuideProgress();
+    else search(false);
+    dock();
+    requestDraw();
   }
   function synchronizeSaved() {
     $("saved-only").setAttribute("aria-pressed", savedOnly);
@@ -115,14 +180,24 @@ const QuestBook = (() => {
     const terms = key($("quest-search").value).split(" ").filter(t => t && !stopWords.has(t));
     matches = [];
     rows = [];
+    let completed = 0, total = 0;
     for (const g of entries.values()) {
       if ((type !== "all" && g.type !== type) || (savedOnly && !saved.has(g.id))) continue;
       const needs = terms.filter(t => !g.key.includes(t));
-      const places = g.steps.filter(s => (!cluster || cluster.has(s.id)) && needs.every(t => s.key.includes(t)));
+      const hits = g.steps.filter(s => (!cluster || cluster.has(s.id)) && needs.every(t => s.key.includes(t)));
+      if (!hits.length) continue;
+      const status = progress(g);
+      total++;
+      if (status.done) completed++;
+      if (hideDone && status.done) continue;
+      const places = hideDone ? hits.filter(s => !stepDone(s)) : hits;
       if (!places.length) continue;
-      matches.push({ g, places });
+      matches.push({ g, places, status });
       rows.push(...places);
     }
+    matches.sort((a, b) => (b.status.next ? 1 : 0) - (a.status.next ? 1 : 0));
+    $("hide-completed").checked = hideDone;
+    $("completed-count").textContent = "Пройдено " + completed + " из " + total;
     $("quest-total").textContent = matches.length
       ? format.format(matches.length) + " " + wordEnding(matches.length, ["запись", "записи", "записей"]) + " · " + count(rows.length)
       : "Нет совпадений";
@@ -133,7 +208,7 @@ const QuestBook = (() => {
     }
     synchronizeSaved();
     $("quest-list").replaceChildren();
-    renderList(0);
+    renderList(0, hideDone && total > 0);
     $("quest-scroll").scrollTop = listScroll;
     if (active && changed) fit(rows);
   }
@@ -143,21 +218,34 @@ const QuestBook = (() => {
     $("quest-search").value = "";
     search();
   }
-  function renderList(start) {
+  function renderList(start, allHidden = false) {
     const fragment = document.createDocumentFragment();
+    if (!start && !canSaveProgress) {
+      fragment.append(el("p", "Прогресс сохранится только до закрытия страницы.", "book-note"));
+    }
     if (!matches.length) {
       const empty = savedOnly && !saved.size
         ? "Добавь задание в закладки, чтобы быстро вернуться к нему во время игры."
+        : allHidden
+        ? "Все совпадения скрыты. Сними отметку «Скрыть пройденные», чтобы снова их увидеть."
         : "Попробуй другое название, район или английское имя.";
       fragment.append(el("p", empty, "empty"));
     }
-    for (const { g, places } of matches.slice(start, limit)) {
+    for (const { g, places, status } of matches.slice(start, limit)) {
       const cat = kinds[g.type];
       const row = el("a", null, "book-row");
       const copy = el("span", null, "book-caption");
       let detail = g.area || (places.length > 1 ? count(places.length) : places[0].area);
       if (places.length !== g.steps.length && g.alternatives) detail = places[0].area + " · " + count(places.length);
       copy.append(el("strong", g.title), el("small", detail));
+      if (status.done) {
+        const done = el("small", doneLabels[g.type], "row-done");
+        done.prepend(glyph("check"));
+        copy.append(done);
+      } else if (status.next) {
+        copy.append(el("small", status.count + " из " + g.steps.length + " · Далее шаг " +
+          status.next.number + " — " + status.next.title, "row-next"));
+      }
       const badge = categoryBadge(cat);
       badge.title = cat.label;
       row.append(badge, copy, glyph(saved.has(g.id) ? "bookmark" : "next"));
@@ -165,7 +253,7 @@ const QuestBook = (() => {
       linkTo(row, target, () => {
         browserFocus = g.id;
         jump(target);
-        if (places.length < g.steps.length) revealStep(places[0]);
+        if (places.length < g.steps.length && ($("quest-search").value || cluster)) revealStep(places[0]);
       });
       row.dataset.quest = g.id;
       fragment.append(row);
@@ -190,6 +278,73 @@ const QuestBook = (() => {
   function showStep(s) {
     jump(urlFor(guide.id, s.number), Boolean(pin));
   }
+  function checkControl(text, callback, accessibleName = text) {
+    const label = el("label", null, "book-check");
+    const input = el("input");
+    input.type = "checkbox";
+    input.setAttribute("aria-label", accessibleName);
+    input.onchange = callback;
+    label.append(input, text);
+    return label;
+  }
+  function isRoute(g) {
+    return !g.alternatives && g.steps.length > 1;
+  }
+  function progressPanel(g) {
+    const panel = el("div", null, "guide-progress");
+    const line = el("div", null, "progress-line");
+    const complete = checkControl(doneLabels[g.type], toggleWhole);
+    complete.firstChild.id = "quest-done";
+    line.append(complete);
+    panel.append(line);
+    if (isRoute(g)) {
+      const score = el("span");
+      score.id = "quest-score";
+      score.setAttribute("role", "status");
+      line.append(score);
+      const meter = el("progress");
+      meter.id = "quest-meter";
+      meter.max = g.steps.length;
+      meter.setAttribute("aria-label", "Пройдено этапов");
+      const resume = el("button");
+      resume.id = "quest-resume";
+      resume.type = "button";
+      resume.onclick = () => showStep(progress(g).next);
+      panel.append(meter, resume);
+    } else if (alternatives(g)) {
+      panel.append(el("small", "Достаточно отметить одно место, где " +
+        (g.type === "vehicle" ? "нашлась машина." : "произошла встреча.")));
+    }
+    const warning = el("small", "Прогресс сохранится только до закрытия страницы.");
+    warning.id = "progress-notice";
+    panel.append(warning);
+    return panel;
+  }
+  function updateGuideProgress() {
+    const { done, count, next } = progress(guide);
+    $("quest-done").checked = done;
+    $("progress-notice").hidden = canSaveProgress;
+    if (isRoute(guide)) {
+      $("quest-score").textContent = count + " из " + guide.steps.length;
+      $("quest-meter").value = count;
+      $("quest-resume").hidden = !next;
+      if (next) $("quest-resume").replaceChildren("Продолжить с шага " + next.number, glyph("next"));
+      $("hide-steps").checked = hideDone;
+    }
+    // Keep an explicitly opened pin accessible, including for undo and direct links.
+    rows = [];
+    const items = $("quest-body").querySelectorAll(".book-steps li");
+    for (const [i, s] of guide.steps.entries()) {
+      const item = items[i];
+      const marked = stepDone(s);
+      const check = item.querySelector("input");
+      if (check) check.checked = marked;
+      item.classList.toggle("step-done", marked);
+      item.hidden = hideDone && isRoute(guide) && marked && s !== pin;
+      if (!item.hidden) rows.push(s);
+    }
+    if ($("guide-overview")) $("guide-overview").hidden = rows.length === 0;
+  }
   function renderGuide() {
     const g = guide;
     const body = $("quest-body");
@@ -202,7 +357,7 @@ const QuestBook = (() => {
     if (g.title !== g.name) body.append(el("p", g.name, "english-name"));
     const notice = el("p", "Закладки сохранятся только до закрытия страницы.", "book-note");
     notice.id = "bookmark-notice";
-    body.append(notice);
+    body.append(notice, progressPanel(g));
     synchronizeSaved();
     if (g.intro) body.append(el("p", g.intro, "book-intro"));
     if (g.type === "event") {
@@ -218,6 +373,11 @@ const QuestBook = (() => {
       overview.onclick = () => jump(urlFor(g.id, null, true));
       heading.append(overview);
       body.append(heading);
+      if (isRoute(g)) {
+        const hide = checkControl("Скрыть пройденные этапы", changeVisibility);
+        hide.firstChild.id = "hide-steps";
+        body.append(hide);
+      }
     }
     const steps = el("ol", null, "book-steps");
     for (const s of g.steps) {
@@ -233,6 +393,11 @@ const QuestBook = (() => {
       a.append(el("span", s.number, "step-number"), text);
       linkTo(a, urlFor(g.id, s.number), () => showStep(s));
       item.append(a);
+      if (g.steps.length > 1) {
+        const caption = g.alternatives ? "Здесь" : "Готово";
+        const name = (g.alternatives ? "Место " : "Шаг ") + s.number + " · " + (s.title || s.area);
+        item.append(checkControl(caption, () => toggleStep(s), name));
+      }
       steps.append(item);
     }
     body.append(steps);
@@ -260,10 +425,16 @@ const QuestBook = (() => {
     if ($("quest-dock").hidden) return;
     $("dock-back").querySelector("span").textContent = !guide ? "К списку"
       : mobile.matches ? (guide.type === "quest" ? "К заданию" : "К описанию") : "Обзор";
-    $("dock-arrows").hidden = !pin || guide.steps.length === 1;
+    $("dock-arrows").hidden = !pin;
     if (pin) {
-      $("quest-prev").disabled = pin.number === 1;
-      $("quest-next").disabled = pin.number === guide.steps.length;
+      const index = rows.indexOf(pin);
+      $("quest-prev").hidden = $("quest-next").hidden = guide.steps.length === 1;
+      $("quest-prev").disabled = index === 0;
+      $("quest-next").disabled = index === rows.length - 1;
+      $("dock-done").checked = stepDone(pin);
+      const caption = alternatives(guide) ? "Здесь" : "Готово";
+      $("dock-action").querySelector("span").textContent = caption;
+      $("dock-done").setAttribute("aria-label", caption + " · " + (pin.title || pin.area));
       const title = pin.title || pin.area;
       $("dock-place").replaceChildren(
         el("small", pin.number + " / " + guide.steps.length + (mobile.matches ? " · " + guide.title : "")),
@@ -347,8 +518,8 @@ const QuestBook = (() => {
     $("quest-count").textContent = guide ? guide.name : "Обновлено 24 декабря 2026";
     document.title = (guide?.title || "Квесты и встречи") + " · Атлас Леониды";
     if (guide) {
-      rows = guide.steps;
       if (guide !== previous) renderGuide();
+      updateGuideProgress();
       if (pin) {
         camera.scale = Math.min(maximumScale, Math.max(.54, minimumScale * 24));
         camera.x = pin.x;
@@ -389,19 +560,27 @@ const QuestBook = (() => {
     }
     $("quest-more").onclick = () => { limit += 48; renderList(limit - 48); };
     $("quest-reset").onclick = reset;
+    $("hide-completed").onchange = changeVisibility;
     $("quest-overview").onclick = () => jump(urlFor(null, null, true));
     $("quest-back").onclick = () => returnTo(urlFor());
     $("save-quest").onclick = toggleSaved;
     $("saved-only").onclick = () => { savedOnly = !savedOnly; search(); };
     $("dock-back").onclick = back;
-    $("quest-prev").onclick = () => showStep(rows[pin.number - 2]);
-    $("quest-next").onclick = () => showStep(rows[pin.number]);
+    $("dock-done").onchange = () => toggleStep(pin);
+    $("quest-prev").onclick = () => showStep(rows[rows.indexOf(pin) - 1]);
+    $("quest-next").onclick = () => showStep(rows[rows.indexOf(pin) + 1]);
     window.addEventListener("popstate", route);
+    window.addEventListener("storage", event => {
+      if (entries && (event.key === progressKey || event.key === null)) {
+        loadProgress();
+        refreshProgress();
+      }
+    });
     mobile.addEventListener("change", () => { if (active) dock(); });
     route();
   }
   return {
-    init, back, select,
+    init, back, select, stepDone,
     get active() { return active; },
     get rows() { return rows; },
     get pin() { return pin; },
