@@ -14,6 +14,7 @@ const canvas = $("map");
 const ctx = canvas.getContext("2d");
 const base = new Image();
 let labels = [];
+let landmarks = [];
 let points = [];
 let filtered = [];
 let groupedResults = null;
@@ -82,7 +83,7 @@ function mapStatus(message) {
 }
 function updateStatus() {
   if (!loaded) return;
-  if (!filtered.length) mapStatus("По этим фильтрам ничего не найдено.");
+  if (!QuestBook.active && !filtered.length) mapStatus("По этим фильтрам ничего не найдено.");
   else if (base.complete && !base.naturalWidth) mapStatus("Подложку загрузить не удалось. Метки доступны.");
   else mapStatus("");
 }
@@ -113,6 +114,7 @@ function applyFilters() {
   $("reset").hidden = !activeGroup && !activeCategory && !$("hide-visited").checked &&
     !(catalogMode === "map" && $("gtabase-only").checked) && !$("search").value;
   $("top-count").textContent = format.format(filtered.length) + " " + wordEnding(filtered.length, ["точка", "точки", "точек"]);
+  $("mobile-count").textContent = format.format(filtered.length);
   renderResults();
   updateStatus();
   requestDraw();
@@ -214,8 +216,18 @@ function visibleBounds(rows) {
 }
 function fit(rows) {
   const [x0, y0, x1, y1] = visibleBounds(rows);
-  const scale = Math.min(screenWidth * .87 / Math.max(300, x1 - x0), screenHeight * .89 / Math.max(300, y1 - y0));
-  camera = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, scale: Math.max(minimumScale, Math.min(maximumScale, scale)) };
+  // Keep the outer quest stops clear of the zoom buttons and the mobile step card.
+  const book = QuestBook.active && mobile.matches;
+  const bottom = book ? Math.max(110, $("quest-dock").offsetHeight + 54) : 0;
+  const width = book ? screenWidth - 104 : screenWidth * .87;
+  const height = book ? screenHeight - 36 - bottom : screenHeight * .89;
+  const scale = Math.max(minimumScale, Math.min(maximumScale,
+    width / Math.max(300, x1 - x0), height / Math.max(300, y1 - y0)));
+  camera = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, scale };
+  if (book) {
+    camera.x += 16 / scale;
+    camera.y -= (bottom - 36) / (2 * scale);
+  }
   requestDraw();
 }
 function resize() {
@@ -268,35 +280,52 @@ function drawLabels() {
   ctx.textBaseline = "middle";
   ctx.lineWidth = 3;
   ctx.lineJoin = "round";
-  for (const label of labels) {
+  const nearby = QuestBook.active && camera.scale >= .27;
+  for (const label of nearby ? labels.concat(landmarks) : labels) {
     const anchorX = sx(label.x), anchorY = sy(label.y);
     if (anchorX < 0 || anchorX > screenWidth || anchorY < 4 || anchorY > screenHeight - 4) continue;
-    const region = label.kind === "region";
-    ctx.font = (region ? "700 12px" : "600 12px") + " 'Segoe UI', sans-serif";
+    const region = label.kind === "region", local = label.kind === "landmark";
+    ctx.font = (region ? "700 12px" : local ? "500 12px" : "600 12px") + " 'Segoe UI', sans-serif";
     const name = region ? label.name.toLocaleUpperCase("en") : label.name;
     const half = ctx.measureText(name).width / 2 + 6;
-    const candidates = [[0, 0], [0, -22], [0, 22], [half + 14, -10], [-half - 14, -10], [0, -38], [0, 38]];
+    const candidates = local ? [[0, -12], [0, 12], [half + 1, 0], [-half - 1, 0]]
+      : [[0, 0], [0, -22], [0, 22], [half + 14, -10], [-half - 14, -10], [0, -38], [0, 38]];
     for (const [dx, dy] of candidates) {
       const y = anchorY + dy, x = anchorX + dx;
-      const box = [x - half, y - 8, x + half, y + 8];
+      const box = local ? [Math.min(anchorX, x - half) - 5, Math.min(anchorY, y - 8) - 4,
+        Math.max(anchorX, x + half) + 5, Math.max(anchorY, y + 8) + 4] : [x - half, y - 8, x + half, y + 8];
       if (box[0] < 0 || box[2] > screenWidth || box[1] < 0 || box[3] > screenHeight) continue;
+      if (local && box[2] > screenWidth - 68 && box[1] < 155) continue;
       if (boxes.some((b) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) continue;
       if (markers.some((m) => m.x - m.halfWidth < box[2] && m.x + m.halfWidth > box[0] && m.y - m.r < box[3] && m.y + m.r > box[1])) continue;
       boxes.push(box);
       ctx.strokeStyle = "#30213f"; ctx.strokeText(name, x, y);
-      ctx.fillStyle = region ? "#ffdaaf" : "#fff4e9"; ctx.fillText(name, x, y);
+      ctx.fillStyle = region ? "#ffdaaf" : local ? "#afece1" : "#fff4e9"; ctx.fillText(name, x, y);
+      if (local) {
+        ctx.beginPath(); ctx.arc(anchorX, anchorY, 2.4, 0, Math.PI * 2);
+        ctx.stroke(); ctx.fill();
+      }
       break;
     }
   }
+}
+function visiblePoints() {
+  return QuestBook.active ? QuestBook.rows : filtered;
+}
+function currentPin() {
+  return QuestBook.active ? QuestBook.pin : selected;
 }
 function groupMarkers() {
   // Use world-space cells so panning doesn't move a point between groups.
   const cell = camera.scale < .075 ? 105 : camera.scale < .15 ? 70 : camera.scale < .6 ? 52 : 44;
   const bins = new Map();
-  for (const p of filtered) {
-    if (p === selected) continue;
+  const active = currentPin();
+  for (const p of visiblePoints()) {
+    if (p === active) continue;
     const x = sx(p.x), y = sy(p.y);
     if (x < -cell || y < -cell || x > screenWidth + cell || y > screenHeight + cell) continue;
+    // Two stages can take place inside the same building.
+    if (QuestBook.pin && Math.hypot(active.x - p.x, active.y - p.y) * camera.scale < 40) continue;
     const key = Math.floor((p.x - atlas.left) * camera.scale / cell) + "," + Math.floor((atlas.top - p.y) * camera.scale / cell);
     let group = bins.get(key);
     if (!group) { group = { x: 0, y: 0, points: [] }; bins.set(key, group); }
@@ -338,10 +367,10 @@ function groupMarkers() {
       group.points.push(...neighbour.points);
     }
   }
-  if (selected) {
-    const x = sx(selected.x), y = sy(selected.y);
+  if (active) {
+    const x = sx(active.x), y = sy(active.y);
     if (x >= -24 && y >= -24 && x <= screenWidth + 24 && y <= screenHeight + 24) {
-      const pin = { x, y, points: [selected] };
+      const pin = { x, y, points: [active] };
       measureBadge(pin); groups.add(pin);
     }
   }
@@ -349,7 +378,7 @@ function groupMarkers() {
 }
 function drawPointBadge(group) {
   const point = group.points[0];
-  const current = point === selected;
+  const current = point === currentPin();
   const radius = current ? 16 : 14;
   const {x, y} = group;
   const ink = "#281735";
@@ -360,8 +389,14 @@ function drawPointBadge(group) {
   }
   ctx.fillStyle = palette[point.category.layer] || "#ecd7e5"; ctx.fill();
   ctx.strokeStyle = "#30203c"; ctx.lineWidth = 2; ctx.stroke();
-  MapIcons.draw(ctx, point.category.icon, x, y, current ? 22 : 20, ink);
-  if (checkedOnMap(point)) {
+  if (QuestBook.numbered) {
+    ctx.save();
+    ctx.fillStyle = ink;
+    ctx.font = "bold 15px 'Segoe UI', sans-serif";
+    ctx.fillText(String(point.number), x, y);
+    ctx.restore();
+  } else MapIcons.draw(ctx, point.category.icon, x, y, current ? 22 : 20, ink);
+  if (!QuestBook.active && checkedOnMap(point)) {
     const bx = x + radius * .72, by = y + radius * .72;
     ctx.beginPath(); ctx.arc(bx, by, 5.4, 0, 2 * Math.PI);
     ctx.fillStyle = "#391f46"; ctx.fill();
@@ -373,7 +408,7 @@ function drawPointBadge(group) {
 function measureBadge(group) {
   const members = group.points;
   if (members.length === 1) {
-    group.r = group.halfWidth = members[0] === selected ? 20 : 16;
+    group.r = group.halfWidth = members[0] === currentPin() ? 20 : 16;
     return;
   }
   const {id, layer} = members[0].category;
@@ -436,7 +471,7 @@ function markerAt(x, y, touch) {
     const radius = Math.max(touch ? 22 : 0, m.r + 2);
     const capsuleDx = Math.max(0, dx - (m.halfWidth - m.r));
     if (capsuleDx * capsuleDx + dy * dy > radius * radius) continue;
-    if (m.points.length === 1 && m.points[0] === selected && dx * dx + dy * dy < m.r * m.r) return m;
+    if (m.points.length === 1 && m.points[0] === currentPin() && dx * dx + dy * dy < m.r * m.r) return m;
     const distance = dx * dx + dy * dy;
     if (distance < nearest) { hit = m; nearest = distance; }
   }
@@ -444,10 +479,13 @@ function markerAt(x, y, touch) {
 }
 function selectAt(x, y, touch = mobile.matches || matchMedia("(pointer: coarse)").matches) {
   const hit = markerAt(x, y, touch);
+  if (QuestBook.active && !hit) return;
   if (!hit) { clearDetail(); renderResults(); return; }
+  if (QuestBook.active && hit.points.length === 1) { QuestBook.select(hit.points); return; }
   if (hit.points.length === 1) { openPoint(hit.points[0], false); return; }
   const [x0,y0,x1,y1] = visibleBounds(hit.points);
   if (camera.scale >= maximumScale * .97 || Math.max(x1-x0,y1-y0) * maximumScale < 25) {
+    if (QuestBook.active) { QuestBook.select(hit.points); return; }
     clearDetail();
     groupedResults = hit.points;
     listLimit = 24;
@@ -456,7 +494,7 @@ function selectAt(x, y, touch = mobile.matches || matchMedia("(pointer: coarse)"
     if (!mobile.matches) $("result-heading").scrollIntoView({ block: "nearest" });
     return;
   }
-  clearDetail();
+  if (!QuestBook.active) clearDetail();
   const center = worldAt(hit.x, hit.y);
   camera.x = center.x; camera.y = center.y;
   zoomAt(2.4);
@@ -545,7 +583,7 @@ canvas.addEventListener("keydown", (event) => {
     case "ArrowDown": camera.y -= delta; break;
     case "+": case "=": zoomAt(1.6); break;
     case "-": zoomAt(1 / 1.6); break;
-    case "Home": fit(filtered); break;
+    case "Home": fit(visiblePoints()); break;
     default: return;
   }
   event.preventDefault(); limitPan(); requestDraw();
@@ -583,20 +621,21 @@ $("reset").addEventListener("click", () => {
 });
 $("zoom-in").addEventListener("click", () => zoomAt(1.7));
 $("zoom-out").addEventListener("click", () => zoomAt(1 / 1.7));
-$("fit").addEventListener("click", () => fit(filtered));
+$("fit").addEventListener("click", () => fit(visiblePoints()));
 $("clear-group").addEventListener("click", () => { groupedResults = null; listLimit = 24; renderResults(); });
 $("load-more").addEventListener("click", () => { listLimit += 40; renderResults(); });
 $("detail-close").addEventListener("click", () => { clearDetail(); renderResults(); canvas.focus(); });
 $("visit").addEventListener("click", toggleVisited);
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  if (QuestBook.active) { QuestBook.back(); return; }
   if ($("catalog").classList.contains("open")) { setPanel(false); $("panel-toggle").focus(); }
   else if (selected) { clearDetail(); renderResults(); canvas.focus(); }
 });
 mobile.addEventListener("change", () => setPanel(false));
 base.onload = () => { updateStatus(); requestDraw(); };
 base.onerror = updateStatus;
-base.src = "./assets/basemap.svg?v=3";
+base.src = "./assets/basemap.svg?v=5";
 const observer = new ResizeObserver(resize);
 observer.observe($("map-area"));
 fetch("./assets/basemap-labels.json").then((res) => res.ok ? res.json() : []).then((rows) => {
@@ -630,6 +669,12 @@ async function init() {
       categoryPoints.get(categoryId).push(point);
       return point;
     });
+    const referenceTypes = ["safehouse", "fence", "pay-n-spray", "gas-station", "police-station",
+      "hospital", "airport", "landmark", "bank", "ammu-nation", "car-wash", "cinema", "food-and-drink",
+      "convenience-store", "marina", "bar", "vehicle-mod-shop", "fire-station", "cafe-takeout"];
+    landmarks = referenceTypes.flatMap(id => (categoryPoints.get(id) || []).map(p => ({
+      name: p.name.split(" - ")[0], x: p.x, y: p.y, kind: "landmark",
+    }))).filter(p => p.name.length <= 31);
     loaded = true;
     const query = new URLSearchParams(location.search);
     const section = groups.find(group => group.id === query.get("section"));
@@ -642,6 +687,7 @@ async function init() {
     } else if (section) {
       setPanel(true);
     }
+    QuestBook.init();
   } catch {
     $("top-count").textContent = "Ошибка загрузки";
     mapStatus("Не удалось загрузить точки.");

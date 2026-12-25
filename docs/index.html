@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#281735">
-  <meta name="description" content="Найдите гонки, места рыбалки, тайники и другие занятия в GTA VI. Выбирайте категорию на карте Леониды и отмечайте места, где уже побывали.">
+  <meta name="description" content="Карта GTA VI с квестами, случайными встречами, транспортом и тайниками. Ищите задания по-русски или по-английски и открывайте каждый шаг на карте Леониды.">
   <title>Атлас Леониды · Интерактивная карта GTA VI</title>
   <link rel="canonical" href="https://cosmiksoul.github.io/gta-map/">
   <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="./favicon.ico">
@@ -26,10 +26,12 @@
   <meta name="twitter:description" content="Гонки, рыбалка, коллекции и тайники на одной карте. Выбирайте, куда отправиться, и отмечайте посещённые места.">
   <meta name="twitter:image" content="https://cosmiksoul.github.io/gta-map/assets/social-preview.jpg">
   <meta name="twitter:image:alt" content="Обложка «Атлас Леониды» с картой GTA VI в цветах заката.">
-  <link rel="stylesheet" href="./map.css?v=4">
+  <link rel="stylesheet" href="./map.css?v=5">
+  <link rel="stylesheet" href="./quests.css?v=1">
   <script defer src="./map-icons.js?v=4"></script>
   <script defer src="./catalog.js?v=4"></script>
-  <script defer src="./map.js?v=4"></script>
+  <script defer src="./quests.js?v=1"></script>
+  <script defer src="./map.js?v=5"></script>
 </head>
 <body>
   <svg class="symbol-bank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -41,20 +43,31 @@
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M13 5h6v6m0-6-9 9m1-7H5v12h12v-6"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zm6-2v16m6-14v16"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 18V5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1 0-4h12M9 8h6m-6 4h3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19.5 10c0 5-7.5 12-7.5 12S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-5z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
   </svg>
   <header class="topbar">
     <div class="brand">
       <img class="brand-mark" src="./assets/atlas-mark.svg" width="40" height="40" alt="">
       <h1>Атлас Леониды</h1><span class="game-name" lang="en">GTA VI</span>
     </div>
-    <div class="search-tools">
+    <nav class="atlas-nav" aria-label="Разделы атласа">
+      <a id="nav-map" href="./" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg>Карта</a>
+      <a id="nav-quests" href="?view=quests"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Квесты</a>
+    </nav>
+    <div class="search-tools" id="search-tools">
       <label class="search">
         <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
         <input id="search" type="search" aria-label="Поиск по карте" placeholder="Место или категория" autocomplete="off">
       </label>
-      <button id="panel-toggle" class="panel-toggle" type="button" aria-controls="catalog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg><span>Каталог</span></button>
+      <button id="panel-toggle" class="panel-toggle" type="button" aria-controls="catalog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg><span>Каталог</span><small id="mobile-count"></small></button>
     </div>
     <div id="top-count" class="top-count" role="status">Загрузка карты…</div>
+    <div id="quest-count" class="top-count" hidden></div>
   </header>
   <main class="workspace">
     <button id="scrim" class="scrim" type="button" aria-label="Вернуться к карте" hidden></button>
@@ -80,6 +93,43 @@
         <button id="load-more" class="secondary-button" type="button" hidden>Показать ещё</button>
       </section>
     </aside>
+    <aside id="quest-panel" aria-label="Квесты и встречи" hidden>
+      <div id="quest-loading" role="status" hidden></div>
+      <section id="quest-browser" hidden>
+        <div class="book-head">
+          <div class="section-head">
+            <h2 tabindex="-1" id="quest-heading">Квесты и встречи</h2>
+            <button type="button" id="saved-only" aria-label="Только закладки" title="Только закладки" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg><span>0</span></button>
+          </div>
+          <label class="book-search">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="quest-search" aria-label="Поиск квестов и встреч" type="search" placeholder="Маньяк, броневик, UFO…" autocomplete="off">
+          </label>
+          <div class="book-types" role="group" aria-label="Тип записи">
+            <button type="button" data-type="all" aria-pressed="true">Все</button>
+            <button type="button" data-type="quest" aria-pressed="false">Квесты</button>
+            <button type="button" data-type="event" aria-pressed="false">Встречи</button>
+            <button type="button" data-type="vehicle" aria-pressed="false">Транспорт</button>
+          </div>
+          <div class="book-summary">
+            <span id="quest-total" role="status"></span>
+            <button id="quest-reset" class="text-button" type="button" hidden>Сбросить</button>
+            <button id="quest-overview" type="button"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg>На карте</button>
+          </div>
+        </div>
+        <div id="quest-scroll">
+          <div id="quest-list"></div>
+          <button type="button" id="quest-more" class="secondary-button" hidden>Показать ещё</button>
+        </div>
+      </section>
+      <section id="quest-guide" hidden>
+        <div class="book-controls">
+          <button type="button" id="quest-back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>К списку</button>
+          <button type="button" id="save-quest" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg><span>В закладки</span></button>
+        </div>
+        <article id="quest-body"></article>
+      </section>
+    </aside>
     <section id="map-area" class="map-area" aria-label="Карта Леониды">
       <canvas id="map" tabindex="0" aria-label="Интерактивная карта. Стрелки перемещают карту, плюс и минус меняют масштаб. Выбрать место можно в каталоге."></canvas>
       <div id="map-status" class="map-status" role="status">Загружаем карту…</div>
@@ -98,8 +148,17 @@
         <div id="goal-actions" hidden></div>
         <small id="save-notice" hidden>В этом браузере отметка сохранится только до закрытия страницы.</small>
       </article>
+      <div id="quest-dock" hidden>
+        <button type="button" id="dock-back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg><span></span></button>
+        <div id="dock-place" aria-live="polite"></div>
+        <div id="dock-arrows">
+          <button type="button" id="quest-prev" aria-label="Предыдущая точка"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+          <button type="button" id="quest-next" aria-label="Следующая точка"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+        </div>
+      </div>
       <details class="attribution"><summary>О карте</summary>
         <div>Разделы каталога и условия прохождения сверены с <a href="https://www.gtabase.com/gta-6/map/" target="_blank" rel="noopener">GTABase</a> 25 ноября 2026 года.</div>
+        <div>Квесты и встречи обновлены 24 декабря 2026 года. Названия и подсказки адаптированы, координаты пересчитаны по данным <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Метки встреч основаны на наблюдениях игроков.</div>
         <div>Берега и дороги упрощены и перекрашены. <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map (fbritoferreira)</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></div>
         <div>Часть значков взята из <a href="./assets/lucide-LICENSE.txt" target="_blank" rel="noopener">Lucide и Feather</a>.</div>
       </details>

@@ -1,7 +1,7 @@
 """Render the Open GTA 6 Map vector geometry in the same frame as data/points.csv.
 
 Pass a directory containing land.json, surface.json, roads.json, and rails.json
-from https://github.com/fbritoferreira/gta6/tree/d8609016b8a883988d7abac4b6b1b1d98708ca70/public/data.
+from https://github.com/fbritoferreira/gta6/tree/754e2987f6cec73b1ddcbf661d5c7b574eb237e3/public/data.
 No network access or third-party packages are needed to render the map.
 """
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-REVISION = "d8609016b8a883988d7abac4b6b1b1d98708ca70"
+REVISION = "754e2987f6cec73b1ddcbf661d5c7b574eb237e3"
 ASSETS = ROOT / "docs" / "assets"
 # Each output SVG unit is 10 game units; integer paths use quarter SVG units.
 UNIT = 4
@@ -116,7 +116,10 @@ def build(data_dir):
     ASSETS.mkdir(parents=True, exist_ok=True)
     (ASSETS / "basemap.svg").write_text("\n".join(result) + "\n", encoding="utf-8")
 
-    with (ROOT / "data" / "points.csv").open(encoding="utf-8-sig", newline="") as infile:
+    points = ROOT / "data" / "points.csv"
+    if not points.exists() and (ASSETS / "basemap-labels.json").exists():
+        return  # Keep the published city labels on checkouts without the research CSV.
+    with points.open(encoding="utf-8-sig", newline="") as infile:
         labels = []
         regions = {"Mount Kalaga National Park", "Grassrivers", "Leonida Keys", "Lake Leonida"}
         for row in csv.DictReader(infile):

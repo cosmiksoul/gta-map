@@ -1,0 +1,160 @@
+.atlas-nav {
+  display: inline-flex; gap: 3px; flex: none; align-items: center; padding: 3px;
+  margin-right: 22px; background: #26123194; border: 1px solid #e6acbf70; border-radius: 10px;
+}
+.atlas-nav a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 35px; padding: 0 12px; color: #fff4e9; font-size: 14px; font-weight: 650;
+  text-decoration: none; border-radius: 7px;
+}
+.atlas-nav .icon { width: 18px; }
+.atlas-nav a[aria-current=page] { background: #ffd091; color: #3c1b35; }
+.atlas-nav a:hover:not([aria-current=page]) { background: #804264; }
+#quest-count { overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+#quest-panel {
+  background: var(--paper); width: clamp(350px, 30vw, 430px); min-width: 0; flex: none;
+  border-right: 1px solid var(--rule); --gutter: 19px;
+}
+#quest-loading { padding: 24px; }
+#quest-browser, #quest-guide { height: 100%; display: flex; flex-direction: column; }
+#quest-scroll, #quest-body {
+  flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  scrollbar-color: #bf91a7 var(--paper); padding: 0 var(--gutter) max(20px, env(safe-area-inset-bottom));
+}
+.book-head, .book-controls {
+  padding: 12px var(--gutter) 0; background: linear-gradient(165deg, #fff4dd, #ffdee3);
+  border-bottom: 1px solid #e4c4c6;
+}
+.book-head .section-head { margin: 0 0 8px; }
+.book-head h2 { font-size: 23px; }
+#quest-heading:focus, #quest-body h2:focus { outline: none; }
+#quest-panel button:not(.secondary-button), #quest-dock button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  background: transparent; padding: 0 6px; border: 0; color: var(--berry); font-weight: 650;
+  font-size: 14px; min-height: 40px; border-radius: 6px;
+}
+#quest-panel button:not(.secondary-button):hover, #quest-dock button:enabled:hover { background: #91214d12; }
+#quest-panel #saved-only { border: 1px solid #bf91a7; min-height: 36px; min-width: 52px; }
+#quest-panel #saved-only[aria-pressed=true] { border-color: var(--berry); background: var(--berry); color: white; }
+#quest-panel button[aria-pressed=true] .icon, .book-row > .icon:has([href="#i-bookmark"]) { fill: currentColor; }
+.book-search {
+  display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 11px;
+  border-radius: 8px; background: #fffdfa; border: 1px solid #bd8f9e; color: var(--berry);
+}
+.book-search:focus-within { outline: 2px solid var(--berry); outline-offset: 1px; }
+.book-search input { font-size: 16px; flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink); outline: 0; height: 100%; }
+.book-search input::placeholder { color: #776271; opacity: 1; }
+.book-types {
+  display: grid; grid-template-columns: .75fr 1fr 1.12fr 1.4fr;
+  background: #64224c14; border-radius: 9px; padding: 3px; margin-top: 11px;
+}
+#quest-panel .book-types button { color: #56213f; padding: 0 4px; font-size: 13px; min-height: 36px; }
+#quest-panel .book-types button[aria-pressed=true] { color: #fff4e9; background: #612748; }
+.book-summary, .book-controls { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.book-summary { color: var(--muted); font-size: 13px; min-height: 37px; font-variant-numeric: tabular-nums; }
+#quest-panel .book-summary button { min-height: 37px; font-size: 13px; padding: 0 3px; }
+#quest-panel #quest-overview, #quest-panel #guide-overview { display: none; }
+#quest-reset { margin-left: auto; }
+.book-row {
+  display: flex; align-items: center; gap: 11px; padding: 14px 0; border-bottom: 1px solid var(--rule);
+  color: inherit; text-decoration: none; outline-offset: -2px;
+}
+.book-row:hover, .book-step:hover { background: var(--blush); }
+.book-row .category-icon { width: 34px; height: 34px; border-radius: 10px; }
+.book-row > .icon { color: var(--berry); width: 16px; }
+.book-caption { flex: 1; overflow-wrap: anywhere; }
+.book-caption strong { font-size: 15px; line-height: 1.25; display: block; font-weight: 680; }
+.book-caption small { display: block; color: var(--muted); margin-top: 4px; font-size: 13px; line-height: 1.3; }
+.book-controls { padding: 7px calc(var(--gutter) - 6px); }
+#quest-body { font-size: 15px; line-height: 1.46; overflow-wrap: anywhere; scroll-padding: 7px; }
+.book-label { display: flex; align-items: center; font-weight: 650; color: var(--muted); gap: 8px; margin-top: 18px; font-size: 13px; }
+#quest-body h2 { font-size: 26px; letter-spacing: -.04em; line-height: 1.12; margin: 12px 0 6px; }
+#quest-body h3 { display: flex; align-items: center; justify-content: space-between; font-size: 16px; margin: 14px 0 8px; letter-spacing: -.025em; }
+.english-name { font-size: 14px; color: var(--muted); margin: 0 0 15px; }
+.book-intro { margin: 14px 0; }
+.book-note { border-left: 3px solid #e26576; padding: 9px 12px; background: #ffebe0; margin: 14px 0; font-size: 14px; }
+.book-steps { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
+.book-steps li { border-bottom: 1px solid var(--rule); }
+.book-step {
+  display: grid; grid-template-columns: 30px 1fr; gap: 10px; color: inherit; text-decoration: none;
+  padding: 14px 3px 12px 0; outline-offset: -2px;
+}
+.book-step[aria-current=step] { background: var(--blush); }
+.step-number {
+  display: grid; place-items: center; width: 29px; height: 29px;
+  border-radius: 50%; background: #532846; color: #fff7ee; font-weight: 700; font-size: 14px;
+}
+.book-step[aria-current=step] .step-number { color: var(--ink); background: #ffd08a; }
+.book-step strong { display: block; line-height: 1.25; margin: 4px 0; font-size: 16px; }
+.step-description { display: block; color: #594254; }
+.show-place { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; color: var(--berry); font-size: 14px; font-weight: 660; }
+.show-place .icon { width: 16px; height: 16px; }
+.spoiler summary { color: var(--berry); padding: 10px 0; font-size: 14px; font-weight: 650; }
+#quest-body footer { margin-top: 18px; color: var(--muted); font-size: 12px; }
+#quest-dock {
+  position: absolute; bottom: max(42px, calc(env(safe-area-inset-bottom) + 32px)); left: 50%; transform: translateX(-50%);
+  width: min(475px, calc(100% - 32px)); display: grid; align-items: center;
+  grid-template-columns: 1fr auto; background: var(--paper); border-radius: 12px; color: var(--ink);
+  padding: 5px 12px 12px; box-shadow: 0 4px 21px #190e31a6;
+}
+#quest-dock #dock-back { justify-self: start; padding: 0 3px; }
+#dock-arrows { display: flex; gap: 5px; }
+#quest-dock #dock-arrows button { width: 44px; height: 44px; border: 1px solid var(--rule); }
+#quest-prev .icon { transform: rotate(180deg); }
+#dock-place { grid-row: 2; grid-column: 1 / -1; overflow-wrap: anywhere; max-height: 23dvh; overflow-y: auto; }
+#dock-place small, #dock-place strong, #dock-place span { display: block; }
+#dock-place small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
+#dock-place strong { margin: 3px 0; line-height: 1.2; }
+#dock-place span { font-size: 14px; line-height: 1.35; }
+#quest-dock:has(#dock-arrows[hidden]) #dock-place:has(> strong:only-child) { grid-row: 1; grid-column: 2; }
+.quests-mode .attribution[open] { z-index: 3; max-height: 85%; overflow-y: auto; }
+@media (max-width: 990px) {
+  .atlas-nav { margin-right: 12px; }
+  .atlas-nav a { padding: 0 8px; }
+  .topbar { padding-right: 12px; }
+  .search-tools { min-width: 0; }
+  .top-count { padding-left: 10px; }
+}
+@media (max-width: 780px) {
+  .topbar { padding: max(5px, env(safe-area-inset-top)) 10px 9px; gap: 6px; }
+  .top-count { display: none; }
+  .atlas-nav { margin: 0; padding: 2px; gap: 2px; }
+  .atlas-nav a { font-size: 13px; min-height: 36px; padding: 0 9px; gap: 4px; }
+  .atlas-nav .icon { width: 16px; }
+  .panel-toggle small { color: #ffdaaa; font-size: 12px; }
+  .quests-mode .topbar { min-height: 0; }
+  #quest-panel { position: absolute; inset: 0; z-index: 5; width: auto; --gutter: 16px; border-right: 0; }
+  #quest-panel #quest-overview, #quest-panel #guide-overview { display: inline-flex; }
+  #quest-body h3 { margin: 4px 0; }
+  #quest-panel .book-summary button { min-height: 43px; }
+  #quest-panel .book-types button { min-height: 40px; }
+  #quest-panel #saved-only { min-height: 40px; }
+  #quest-dock { width: min(460px, calc(100% - 16px)); bottom: max(32px, calc(env(safe-area-inset-bottom) + 27px)); }
+  .book-head { padding-top: 8px; }
+  .book-caption strong { font-size: 16px; }
+}
+@media (max-width: 425px) {
+  .game-name { display: none; }
+}
+@media (max-width: 370px) {
+  .brand h1 { font-size: 17px; }
+  .atlas-nav a { padding: 0 7px; }
+  #nav-map .icon, .panel-toggle .icon { display: none; }
+  #quest-panel { --gutter: 12px; }
+  #quest-panel .book-summary, #quest-panel .book-summary button { font-size: 12px; }
+}
+@media (min-width: 781px) {
+  #quest-dock {
+    display: flex; padding: 5px 7px; gap: 12px; bottom: 42px; width: auto; white-space: nowrap;
+  }
+  #dock-place strong, #dock-place span { display: none; }
+  #dock-place small { font-size: 15px; color: var(--ink); font-weight: 650; }
+}
+@media (max-height: 500px) and (max-width: 780px) {
+  .book-head { padding-top: 2px; }
+  .book-head .section-head { margin-bottom: 3px; }
+  .book-types { margin-top: 4px; }
+  #quest-dock { left: 8px; transform: none; max-width: 44%; bottom: 32px; }
+  #dock-place { max-height: 28dvh; }
+  .book-controls { padding-block: 0; }
+}
